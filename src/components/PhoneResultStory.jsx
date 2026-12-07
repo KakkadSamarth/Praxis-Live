@@ -23,6 +23,45 @@ function usePrefersReducedMotion() {
   return reduced;
 }
 
+function useAnimatedNumber(target, reducedMotion) {
+  const [display, setDisplay] = useState(target);
+  const displayRef = useRef(target);
+  const rafRef = useRef(null);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      displayRef.current = target;
+      setDisplay(target);
+      return undefined;
+    }
+
+    const startVal = displayRef.current;
+    const diff = target - startVal;
+    if (diff === 0) return undefined;
+
+    const startTime = performance.now();
+    const duration = 500;
+
+    const step = (now) => {
+      const t = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const next = Math.round(startVal + diff * eased);
+      displayRef.current = next;
+      setDisplay(next);
+      if (t < 1) {
+        rafRef.current = requestAnimationFrame(step);
+      }
+    };
+
+    rafRef.current = requestAnimationFrame(step);
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, [target, reducedMotion]);
+
+  return display;
+}
+
 function SchemeStorySection({ result, index, onBecomeVisible }) {
   const scheme = SCHEMES_BY_ID[result.schemeId];
   const [sectionRef, isVisible] = useInView({ threshold: 0.35, triggerOnce: false });
@@ -44,6 +83,8 @@ function SchemeStorySection({ result, index, onBecomeVisible }) {
       : result.status === 'check_portal'
         ? 'status-pill--check'
         : 'status-pill--no';
+
+  const displayAmountLabel = result.amountLabel || scheme.amountLabel;
 
   return (
     <section
@@ -71,7 +112,7 @@ function SchemeStorySection({ result, index, onBecomeVisible }) {
           {scheme.name}
         </h2>
         <p className="story-amount-line" style={{ color: scheme.colorText }}>
-          {scheme.amountLabel}
+          {displayAmountLabel}
         </p>
         <p className="story-benefit">{scheme.benefitPlain}</p>
 
@@ -95,14 +136,19 @@ function SchemeStorySection({ result, index, onBecomeVisible }) {
         >
           <p className="story-why-label">Why:</p>
           <p className="story-why-text">{result.reason}</p>
-          <a
-            className="story-portal-link"
-            href={scheme.sourceUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Official portal ({new URL(scheme.sourceUrl).hostname}) →
-          </a>
+          {scheme.sourceUrl && (
+            <a
+              className="story-portal-link"
+              href={scheme.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Official source ({new URL(scheme.sourceUrl).hostname}) →
+            </a>
+          )}
+          {scheme.verified && scheme.checkedOn && (
+            <p className="story-checked-date">Verified from official source on {scheme.checkedOn}</p>
+          )}
         </div>
       </div>
 
@@ -118,64 +164,50 @@ function SchemeStorySection({ result, index, onBecomeVisible }) {
 export default function PhoneResultStory({ results, totalCount, sessionCode }) {
   const reducedMotion = usePrefersReducedMotion();
   const [seenQualifying, setSeenQualifying] = useState(() => new Set());
-  const [displayTotal, setDisplayTotal] = useState(0);
   const [liveTotalCount, setLiveTotalCount] = useState(totalCount || 1);
   const progressBarRef = useRef(null);
-  const animFrameRef = useRef(null);
 
   const qualifyingMap = useMemo(() => {
     const map = new Map();
     for (const r of results) {
       if (r.status === 'may_qualify') {
-        map.set(r.schemeId, SCHEMES_BY_ID[r.schemeId]?.headlineAmountInr || 0);
+        const scheme = SCHEMES_BY_ID[r.schemeId];
+        if (!scheme) continue;
+        map.set(r.schemeId, {
+          amountType: scheme.amountType,
+          amountInr: r.amountInr ?? scheme.headlineAmountInr ?? 0
+        });
       }
     }
     return map;
   }, [results]);
 
-  const fullQualifyingSum = useMemo(() => {
-    let total = 0;
-    for (const amt of qualifyingMap.values()) total += amt;
-    return total;
-  }, [qualifyingMap]);
-
-  const targetTotal = useMemo(() => {
-    if (reducedMotion) return fullQualifyingSum;
-    let sum = 0;
-    for (const id of seenQualifying) {
-      sum += qualifyingMap.get(id) || 0;
-    }
-    return sum;
-  }, [reducedMotion, fullQualifyingSum, seenQualifying, qualifyingMap]);
-
-  // Smoothly animate running INR total as qualifying scheme cards scroll into view
-  useEffect(() => {
-    if (reducedMotion) {
-      setDisplayTotal(targetTotal);
-      return undefined;
-    }
-
-    const startVal = displayTotal;
-    const diff = targetTotal - startVal;
-    if (diff === 0) return undefined;
-
-    const startTime = performance.now();
-    const duration = 500;
-
-    const step = (now) => {
-      const t = Math.min(1, (now - startTime) / duration);
-      const eased = 1 - Math.pow(1 - t, 3);
-      setDisplayTotal(Math.round(startVal + diff * eased));
-      if (t < 1) {
-        animFrameRef.current = requestAnimationFrame(step);
+  const targets = useMemo(() => {
+    const sumForIds = (ids) => {
+      let yearly = 0;
+      let oneTime = 0;
+      let cover = 0;
+      for (const id of ids) {
+        const entry = qualifyingMap.get(id);
+        if (!entry) continue;
+        if (entry.amountType === 'yearly') yearly += entry.amountInr;
+        else if (entry.amountType === 'one_time') oneTime += entry.amountInr;
+        else if (entry.amountType === 'cover') cover += entry.amountInr;
       }
+      return { yearly, oneTime, cover };
     };
 
-    animFrameRef.current = requestAnimationFrame(step);
-    return () => {
-      if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
-    };
-  }, [targetTotal, reducedMotion]);
+    const full = sumForIds(qualifyingMap.keys());
+    const current = reducedMotion ? full : sumForIds(seenQualifying);
+    return { full, current };
+  }, [reducedMotion, seenQualifying, qualifyingMap]);
+
+  const displayYearly = useAnimatedNumber(targets.current.yearly, reducedMotion);
+  const displayOneTime = useAnimatedNumber(targets.current.oneTime, reducedMotion);
+  const displayCover = useAnimatedNumber(targets.current.cover, reducedMotion);
+
+  const hasAnyQualifying =
+    targets.full.yearly > 0 || targets.full.oneTime > 0 || targets.full.cover > 0;
 
   // Scroll progress bar fallback for browsers without CSS scroll-driven animation-timeline
   useEffect(() => {
@@ -241,18 +273,33 @@ export default function PhoneResultStory({ results, totalCount, sessionCode }) {
           aria-hidden="true"
         />
         <div className="story-header-inner">
-          <div className="story-header-kicker">One Family, Four Schemes</div>
           <div className="story-total-row">
-            <span className="story-total-label">Potential support:</span>
-            <span className="story-total-amount tabular-nums">
-              ₹{INR_FORMATTER.format(displayTotal)}
+            <span className="story-header-kicker">Possible support</span>
+            <span className="story-total-tag">
+              {hasAnyQualifying ? 'Cash & cover kept separate' : 'Scroll to check portals'}
             </span>
           </div>
-          <p className="story-total-note">
-            {fullQualifyingSum > 0
-              ? 'Includes yearly cover/support & one-time grants for schemes marked "You may qualify"'
-              : 'Scroll below to check details and official portals for all 4 schemes'}
-          </p>
+
+          <div className="story-support-grid" aria-label="Possible support breakdown">
+            <div className="story-support-item">
+              <span className="story-support-label">Per year</span>
+              <span className="story-support-val tabular-nums">
+                ₹{INR_FORMATTER.format(displayYearly)}
+              </span>
+            </div>
+            <div className="story-support-item">
+              <span className="story-support-label">One-time</span>
+              <span className="story-support-val tabular-nums">
+                {displayOneTime > 0 ? 'Up to ' : ''}₹{INR_FORMATTER.format(displayOneTime)}
+              </span>
+            </div>
+            <div className="story-support-item story-support-item--cover">
+              <span className="story-support-label">Cover (not cash)</span>
+              <span className="story-support-val tabular-nums">
+                {displayCover > 0 ? 'Up to ' : ''}₹{INR_FORMATTER.format(displayCover)}/yr
+              </span>
+            </div>
+          </div>
         </div>
       </div>
 

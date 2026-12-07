@@ -569,47 +569,77 @@ h4 {
 .story-header-inner {
   max-width: 540px;
   margin: 0 auto;
-  padding: 10px 16px 12px;
+  padding: 8px 14px 10px;
 }
 
 .story-header-kicker {
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: 0.78rem;
+  font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-light-muted);
+  letter-spacing: 0.05em;
+  color: var(--text-light-primary);
 }
 
 .story-total-row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
-  margin-top: 2px;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
 }
 
-.story-total-label {
-  font-size: 0.9375rem;
+.story-total-tag {
+  font-size: 0.72rem;
   font-weight: 600;
-}
-
-.story-total-amount {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--scheme-pm-kisan-text);
-}
-
-.story-total-note {
-  margin: 4px 0 0;
-  font-size: 0.75rem;
   color: var(--text-light-muted);
-  line-height: 1.35;
+}
+
+.story-support-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.story-support-item {
+  background: #FFFFFF;
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 6px 8px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.story-support-item--cover {
+  background: #FDF2F8;
+  border-color: #FBCFE8;
+}
+
+.story-support-label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--text-light-muted);
+  line-height: 1.2;
+}
+
+.story-support-val {
+  font-size: clamp(0.78rem, 2.8vw, 0.95rem);
+  font-weight: 800;
+  color: var(--scheme-pm-kisan-text);
+  line-height: 1.2;
+  word-break: break-word;
+}
+
+.story-support-item--cover .story-support-val {
+  color: var(--scheme-ab-pmjay-text);
 }
 
 .story-section {
   position: relative;
-  min-height: calc(100svh - 86px);
-  padding: 24px 16px 28px;
+  min-height: calc(100svh - 104px);
+  padding: 20px 16px 26px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -776,6 +806,12 @@ h4 {
   color: var(--scheme-text);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.story-checked-date {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+  color: var(--text-light-muted);
 }
 
 .story-scroll-hint {

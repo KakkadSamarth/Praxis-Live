@@ -4,17 +4,28 @@ Follow this checklist so any organiser can run the live poll smoothly on event d
 
 ---
 
+## 0. Event & Deployment Details (Fill In Before Event)
+
+| Setting | Value | Notes |
+| :--- | :--- | :--- |
+| **Event Date** | `<FILL_IN_EVENT_DATE>` | e.g., `2026-12-20` |
+| **Expected Audience Size** | `<FILL_IN_AUDIENCE_SIZE>` | e.g., `250–350` (helps gauge load test count) |
+| **Session Code** | `PRAXIS26` | Suggested default (3–20 chars, `A–Z`, `0–9`, `-`, `_`) |
+| **Public Railway URL** | `https://<FILL_IN_RAILWAY_DOMAIN>` | Used for the QR code & projector `/screen` |
+
+---
+
 ## 1. Deployment Summary (Railway)
 - **Services:** `app` (Node.js connected to GitHub repo) + `mysql` (Railway MySQL template).
 - **Build Command:** `npm run build`
 - **Start Command:** `node server.js`
 - **Replicas:** Strictly **1 replica** (live totals and SSE streams run in process memory).
-- **Environment Variables on `app`:**
+- **Environment Variables on `app` (set in Railway Dashboard — never paste secrets in chat or Git):**
   - `MYSQL_URL` → linked from Railway `mysql` private networking (`mysql.railway.internal`)
-  - `ADMIN_PIN` → organiser secret PIN
-  - `ADMIN_SESSION_SECRET` → random 32+ character secret
+  - `ADMIN_PIN` → organiser secret PIN (8+ chars, not a common word or `1234`)
+  - `ADMIN_SESSION_SECRET` → random 32+ character secret (generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`)
   - `NODE_ENV` → `production`
-- **Plan:** Upgrade `app` + `mysql` to **Railway Hobby ($5/mo)** for event month and disable App Sleeping so there is zero cold-start delay.
+- **Plan:** Upgrade `app` + `mysql` to **Railway Hobby ($5/mo)** about 1 week before the event, disable App Sleeping so there is zero cold-start delay, and set a monthly **Usage Limit** in Railway Billing settings.
 
 ---
 
